@@ -68,6 +68,18 @@
     }, 0);
   }
 
+  /* 本期已经过去的天数（含今天），年报按已过月数。
+     整期都过去了的 → 整期；还没开始的 → 也按整期，避免除 0 */
+  function elapsedUnits(p) {
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var full = p.mode === 'year' ? 12 : p.mode === 'week' ? 7 : p.end.getDate();
+    if (p.end < today || p.start > today) return full;
+    if (p.mode === 'year') return now.getMonth() + 1;
+    if (p.mode === 'week') return Math.round((today - p.start) / DAY) + 1;
+    return today.getDate();
+  }
+
   function esc(s) {
     return UI.escapeHtml(s);
   }
@@ -537,16 +549,17 @@
     elSub.textContent =
       p.label + ' · ' + recs.length + ' 笔' + typeName;
 
-    /* 概览 */
-    var days = p.mode === 'year' ? 12 : p.mode === 'week' ? 7 : p.end.getDate();
-    var avg = total / days;
+    /* 概览：支出按“已经过去的天数”平摊（含今天），收入仍按整期 */
+    var units = p.mode === 'year' ? 12 : p.mode === 'week' ? 7 : p.end.getDate();
+    var avgUnits = state.type === 'expense' ? elapsedUnits(p) : units;
+    var avg = total / avgUnits;
     elSummary.innerHTML =
       '<div class="rs-main">' +
       '<span class="rs-k">本期' + typeName + '</span>' +
       '<strong class="rs-v' + (state.type === 'income' ? ' inc' : '') + '">' + UI.money(total) + '</strong>' +
       '</div>' +
       '<div class="rs-item"><span class="rs-k">笔数</span><b class="rs-s">' + recs.length + '</b></div>' +
-      '<div class="rs-item"><span class="rs-k">' + (p.mode === 'year' ? '月均' : '日均') + '</span><b class="rs-s">' + UI.money(avg) + '</b></div>';
+      '<div class="rs-item"' + (state.type === 'expense' ? ' title="按已过 ' + avgUnits + (p.mode === 'year' ? ' 个月' : ' 天') + '算"' : '') + '><span class="rs-k">' + (p.mode === 'year' ? '月均' : '日均') + '</span><b class="rs-s">' + UI.money(avg) + '</b></div>';
 
     /* 折线 */
     var ser = seriesOf(p, recs);
